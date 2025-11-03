@@ -1,61 +1,56 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useAuth } from '@/contexts/AuthContext';
+import ProtectedRoute from '@/components/ProtectedRoute';
 import CourseCard from '@/components/CourseCard';
 import Loading from '@/components/Loading';
-import { User, Course } from '@/types';
+import { Course } from '@/types';
 import { getEnrolledCourses, getCourses } from '@/lib/api';
 
-export default function DashboardPage() {
-  const router = useRouter();
-  const [user, setUser] = useState<User | null>(null);
+function DashboardContent() {
+  const { user } = useAuth();
   const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Check if user is logged in
-    const userDataString = localStorage.getItem('user');
-    
-    if (!userDataString) {
-      router.push('/login');
-      return;
-    }
-
-    const userData = JSON.parse(userDataString) as User;
-    setUser(userData);
-
     // Fetch courses based on user role
     async function fetchDashboardData() {
+      if (!user) return;
+      
       setLoading(true);
 
-      if (userData.role === 'student') {
-        // Fetch enrolled courses
-        const response = await getEnrolledCourses(userData.id);
-        if (response.success && response.data) {
-          setCourses(response.data);
+      try {
+        if (user.role === 'student') {
+          // Fetch enrolled courses
+          const response = await getEnrolledCourses(user.id);
+          if (response.success && response.data) {
+            setCourses(response.data);
+          }
+        } else if (user.role === 'teacher') {
+          // Fetch courses created by teacher (mock for now)
+          const response = await getCourses();
+          if (response.success && response.data) {
+            // Filter courses by instructor (in real app, backend would filter)
+            setCourses(response.data.slice(0, 2));
+          }
+        } else if (user.role === 'admin') {
+          // Fetch all courses for admin
+          const response = await getCourses();
+          if (response.success && response.data) {
+            setCourses(response.data);
+          }
         }
-      } else if (userData.role === 'teacher') {
-        // Fetch courses created by teacher (mock for now)
-        const response = await getCourses();
-        if (response.success && response.data) {
-          // Filter courses by instructor (in real app, backend would filter)
-          setCourses(response.data.slice(0, 2));
-        }
-      } else if (userData.role === 'admin') {
-        // Fetch all courses for admin
-        const response = await getCourses();
-        if (response.success && response.data) {
-          setCourses(response.data);
-        }
+      } catch (error) {
+        console.error('Error fetching dashboard data:', error);
+      } finally {
+        setLoading(false);
       }
-
-      setLoading(false);
     }
 
     fetchDashboardData();
-  }, [router]);
+  }, [user]);
 
   if (loading || !user) {
     return <Loading />;
@@ -312,5 +307,14 @@ export default function DashboardPage() {
         )}
       </div>
     </div>
+  );
+}
+
+// Export the protected dashboard page
+export default function DashboardPage() {
+  return (
+    <ProtectedRoute>
+      <DashboardContent />
+    </ProtectedRoute>
   );
 }

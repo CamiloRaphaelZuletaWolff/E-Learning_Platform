@@ -1,14 +1,34 @@
 // User roles for authentication and authorization
 export type UserRole = 'student' | 'teacher' | 'admin';
 
-// User interface
+// User interface for authenticated users
 export interface User {
   id: string;
   email: string;
   name: string;
   role: UserRole;
   profileImage?: string;
+  emailVerified: boolean;
   createdAt: Date;
+}
+
+// Auth context state
+export interface AuthContextType {
+  user: User | null;
+  loading: boolean;
+  error: string | null;
+  login: (email: string, password: string) => Promise<void>;
+  signup: (email: string, password: string, name: string, role: UserRole) => Promise<void>;
+  logout: () => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
+  updateUserRole: (role: UserRole) => Promise<void>;
+  refreshUser: () => Promise<void>;
+}
+
+// Firebase custom claims for role-based access
+export interface CustomClaims {
+  role?: UserRole;
+  admin?: boolean;
 }
 
 // Course difficulty levels

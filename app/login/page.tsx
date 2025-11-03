@@ -1,31 +1,63 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { loginUser } from '@/lib/api';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useAuth } from '@/contexts/AuthContext';
 
 export default function LoginPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const { user, login, loading: authLoading, error: authError } = useAuth();
+  
   const [formData, setFormData] = useState({
     email: '',
     password: '',
+    rememberMe: false,
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  // Redirect if already logged in
+  useEffect(() => {
+    if (user && !authLoading) {
+      const redirectUrl = sessionStorage.getItem('redirectAfterLogin') || '/dashboard';
+      sessionStorage.removeItem('redirectAfterLogin');
+      router.push(redirectUrl);
+    }
+  }, [user, authLoading, router]);
+
+  // Check for success messages from query params (e.g., after signup)
+  useEffect(() => {
+    const message = searchParams.get('message');
+    if (message) {
+      setSuccessMessage(decodeURIComponent(message));
+    }
+  }, [searchParams]);
+
+  // Update error from auth context
+  useEffect(() => {
+    if (authError) {
+      setError(authError);
+    }
+  }, [authError]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value, type, checked } = e.target;
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value,
+      [name]: type === 'checkbox' ? checked : value,
     });
     setError(null);
+    setSuccessMessage(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setSuccessMessage(null);
 
     // Basic validation
     if (!formData.email || !formData.password) {
@@ -34,47 +66,23 @@ export default function LoginPage() {
       return;
     }
 
+    // Email format validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(formData.email)) {
+      setError('Please enter a valid email address');
+      setLoading(false);
+      return;
+    }
+
     try {
-      // TODO: Replace with Firebase Authentication
-      // import { getAuth, signInWithEmailAndPassword } from 'firebase/auth';
-      // const auth = getAuth();
-      // await signInWithEmailAndPassword(auth, formData.email, formData.password);
-
-      const response = await loginUser(formData.email, formData.password);
-
-      if (response.success && response.data) {
-        // Store user data (in a real app, use Context API or state management)
-        localStorage.setItem('user', JSON.stringify(response.data));
-        
-        // Redirect to dashboard
-        router.push('/dashboard');
-      } else {
-        setError(response.error || 'Login failed');
-      }
-    } catch (err) {
-      setError('An error occurred during login');
+      await login(formData.email, formData.password);
+      // Redirect is handled by useEffect when user state changes
+    } catch (err: any) {
+      // Error is already set by auth context
       console.error('Login error:', err);
     } finally {
       setLoading(false);
     }
-  };
-
-  // Quick login for demo purposes
-  const handleDemoLogin = async (role: 'student' | 'teacher' | 'admin') => {
-    const demoCredentials = {
-      student: { email: 'student@example.com', password: 'password' },
-      teacher: { email: 'teacher@example.com', password: 'password' },
-      admin: { email: 'admin@example.com', password: 'password' },
-    };
-
-    const credentials = demoCredentials[role];
-    setFormData(credentials);
-    
-    // Auto-submit after setting credentials
-    setTimeout(() => {
-      const form = document.getElementById('login-form') as HTMLFormElement;
-      form?.requestSubmit();
-    }, 100);
   };
 
   return (
@@ -101,6 +109,12 @@ export default function LoginPage() {
         </div>
 
         <form id="login-form" className="mt-8 space-y-6" onSubmit={handleSubmit}>
+          {successMessage && (
+            <div className="rounded-md bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 p-4">
+              <p className="text-sm text-green-800 dark:text-green-200">{successMessage}</p>
+            </div>
+          )}
+
           {error && (
             <div className="rounded-md bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-4">
               <p className="text-sm text-red-800 dark:text-red-200">{error}</p>
@@ -203,52 +217,31 @@ export default function LoginPage() {
               )}
             </button>
           </div>
-
-          {/* Demo Login Buttons - Remove in production */}
-          <div className="mt-6">
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-gray-300 dark:border-gray-600"></div>
-              </div>
-              <div className="relative flex justify-center text-sm">
-                <span className="px-2 bg-gray-50 dark:bg-gray-900 text-gray-500 dark:text-gray-400">
-                  Demo Quick Login
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-6 grid grid-cols-3 gap-3">
-              <button
-                type="button"
-                onClick={() => handleDemoLogin('student')}
-                className="w-full inline-flex justify-center py-2 px-4 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm bg-white dark:bg-gray-800 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-              >
-                Student
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDemoLogin('teacher')}
-                className="w-full inline-flex justify-center py-2 px-4 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm bg-white dark:bg-gray-800 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-              >
-                Teacher
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDemoLogin('admin')}
-                className="w-full inline-flex justify-center py-2 px-4 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm bg-white dark:bg-gray-800 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-              >
-                Admin
-              </button>
-            </div>
-          </div>
         </form>
 
-        {/* Firebase Integration Note */}
-        <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
-          <p className="text-sm text-blue-800 dark:text-blue-200">
-            <strong>Note:</strong> Firebase Authentication will be integrated in the next phase.
-            Currently using mock authentication for demonstration.
-          </p>
+        {/* Firebase Authentication Active */}
+        <div className="mt-6 p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">
+          <div className="flex">
+            <div className="flex-shrink-0">
+              <svg
+                className="h-5 w-5 text-green-400"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+              >
+                <path
+                  fillRule="evenodd"
+                  d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                  clipRule="evenodd"
+                />
+              </svg>
+            </div>
+            <div className="ml-3">
+              <p className="text-sm text-green-800 dark:text-green-200">
+                <strong>Firebase Authentication Active:</strong> Secure sign-in with email verification and role-based access control.
+              </p>
+            </div>
+          </div>
         </div>
       </div>
     </div>

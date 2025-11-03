@@ -1,26 +1,47 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { registerUser } from '@/lib/api';
+import { useAuth } from '@/contexts/AuthContext';
+import { UserRole } from '@/types';
 
 export default function SignUpPage() {
   const router = useRouter();
+  const { user, signup, loading: authLoading, error: authError } = useAuth();
+  
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     password: '',
     confirmPassword: '',
-    role: 'student' as 'student' | 'teacher',
+    role: 'student' as UserRole,
+    agreeToTerms: false,
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Redirect if already logged in
+  useEffect(() => {
+    if (user && !authLoading) {
+      router.push('/dashboard');
+    }
+  }, [user, authLoading, router]);
+
+  // Update error from auth context
+  useEffect(() => {
+    if (authError) {
+      setError(authError);
+    }
+  }, [authError]);
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const { name, value, type } = e.target;
+    const checked = (e.target as HTMLInputElement).checked;
+    
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value,
+      [name]: type === 'checkbox' ? checked : value,
     });
     setError(null);
   };
@@ -49,31 +70,32 @@ export default function SignUpPage() {
       return;
     }
 
+    // Email format validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(formData.email)) {
+      setError('Please enter a valid email address');
+      setLoading(false);
+      return;
+    }
+
+    // Terms agreement validation
+    if (!formData.agreeToTerms) {
+      setError('You must agree to the Terms of Service and Privacy Policy');
+      setLoading(false);
+      return;
+    }
+
     try {
-      // TODO: Replace with Firebase Authentication
-      // import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
-      // const auth = getAuth();
-      // await createUserWithEmailAndPassword(auth, formData.email, formData.password);
-
-      const response = await registerUser(
-        formData.email,
-        formData.password,
-        formData.name,
-        formData.role
+      await signup(formData.email, formData.password, formData.name, formData.role);
+      
+      // Show success message and redirect to login
+      const message = encodeURIComponent(
+        'Account created successfully! Please check your email to verify your account, then login.'
       );
-
-      if (response.success && response.data) {
-        // Store user data
-        localStorage.setItem('user', JSON.stringify(response.data));
-        
-        // Redirect to dashboard
-        router.push('/dashboard');
-      } else {
-        setError(response.error || 'Registration failed');
-      }
-    } catch (err) {
-      setError('An error occurred during registration');
-      console.error('Registration error:', err);
+      router.push(`/login?message=${message}`);
+    } catch (err: any) {
+      // Error is already set by auth context
+      console.error('Signup error:', err);
     } finally {
       setLoading(false);
     }
@@ -196,13 +218,15 @@ export default function SignUpPage() {
 
           <div className="flex items-center">
             <input
-              id="terms"
-              name="terms"
+              id="agreeToTerms"
+              name="agreeToTerms"
               type="checkbox"
               required
+              checked={formData.agreeToTerms}
+              onChange={handleChange}
               className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
             />
-            <label htmlFor="terms" className="ml-2 block text-sm text-gray-900 dark:text-gray-300">
+            <label htmlFor="agreeToTerms" className="ml-2 block text-sm text-gray-900 dark:text-gray-300">
               I agree to the{' '}
               <Link href="/terms" className="text-blue-600 hover:text-blue-500 dark:text-blue-400">
                 Terms of Service
@@ -213,7 +237,6 @@ export default function SignUpPage() {
               </Link>
             </label>
           </div>
-
           <div>
             <button
               type="submit"
@@ -251,12 +274,29 @@ export default function SignUpPage() {
           </div>
         </form>
 
-        {/* Firebase Integration Note */}
+        {/* Firebase Authentication Info */}
         <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
-          <p className="text-sm text-blue-800 dark:text-blue-200">
-            <strong>Note:</strong> Firebase Authentication will be integrated in the next phase.
-            Currently using mock authentication for demonstration.
-          </p>
+          <div className="flex">
+            <div className="flex-shrink-0">
+              <svg
+                className="h-5 w-5 text-blue-400"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+              >
+                <path
+                  fillRule="evenodd"
+                  d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z"
+                  clipRule="evenodd"
+                />
+              </svg>
+            </div>
+            <div className="ml-3">
+              <p className="text-sm text-blue-800 dark:text-blue-200">
+                After signing up, you'll receive a verification email. Your account role will be set during registration.
+              </p>
+            </div>
+          </div>
         </div>
       </div>
     </div>
