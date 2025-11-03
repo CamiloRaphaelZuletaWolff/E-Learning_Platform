@@ -1,0 +1,8 @@
+[00:00:04.980] Server  LOG      ✓ Ready in 3.8s
+[00:00:20.645] Server  LOG      ○ Compiling /dashboard ...
+[00:00:25.855] Server  LOG     ✅ Firebase initialized successfully
+[00:00:28.864] Browser INFO    %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold
+[00:00:29.444] Browser LOG     ✅ Firebase initialized successfully
+[00:00:31.379] Browser WARN    No role found in custom claims, defaulting to student
+[00:00:44.652] Browser WARN    Image with src "https://images.unsplash.com/photo-1561070791-2526d30994b5?w=800&h=400&fit=crop" was detected as the Largest Contentful Paint (LCP). Please add the `loading="eager"` property if this image is above the fold.
+Read more: https://nextjs.org/docs/app/api-reference/components/image#loading

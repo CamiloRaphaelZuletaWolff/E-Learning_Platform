@@ -1,0 +1,15 @@
+/**
+ * Update Course DTO
+ * 
+ * Partial update for courses - all fields optional.
+ */
+
+import { PartialType } from '@nestjs/mapped-types';
+import { CreateCourseDto } from './create-course.dto';
+import { IsBoolean, IsOptional } from 'class-validator';
+
+export class UpdateCourseDto extends PartialType(CreateCourseDto) {
+  @IsOptional()
+  @IsBoolean()
+  isPublished?: boolean;
+}

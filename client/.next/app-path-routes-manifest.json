@@ -1,0 +1,13 @@
+{
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/courses/[id]/page": "/courses/[id]",
+  "/courses/page": "/courses",
+  "/dashboard/page": "/dashboard",
+  "/favicon.ico/route": "/favicon.ico",
+  "/forgot-password/page": "/forgot-password",
+  "/login/page": "/login",
+  "/page": "/",
+  "/signup/page": "/signup",
+  "/unauthorized/page": "/unauthorized"
+}
